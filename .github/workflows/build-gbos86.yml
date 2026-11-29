@@ -50,7 +50,7 @@ jobs:
       - name: İmajı sıkıştır (zstd)
         run: |
           sudo apt-get update && sudo apt-get install -y zstd
-          zstd -T0 --sparse -9 dist/*.img
+          zstd -T0 -9 dist/*.img
           rm -f dist/*.img
           ls -lh dist/
 
