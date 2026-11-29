@@ -1,0 +1,62 @@
+name: Build gbOS86 Image
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: "İmaj türü"
+        required: true
+        default: "standard"
+        type: choice
+        options:
+          - standard
+          - looper
+      data_size_gb:
+        description: "Looper /data boyutu (GB)"
+        required: false
+        default: "32"
+        type: string
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Disk alanı aç (~40+ GB)
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      - name: Depoyu çek
+        uses: actions/checkout@v4
+
+      - name: gbOS86 imajını derle
+        run: |
+          chmod +x build.sh
+          if [ "${{ inputs.build_type }}" = "looper" ]; then
+            ./build.sh -y --looper --data-size "${{ inputs.data_size_gb }}"
+          else
+            ./build.sh -y --standard
+          fi
+          ls -lh dist/
+
+      - name: İmajı sıkıştır (zstd)
+        run: |
+          sudo apt-get update && sudo apt-get install -y zstd
+          zstd -T0 --sparse -9 dist/*.img
+          rm -f dist/*.img
+          ls -lh dist/
+
+      - name: İmajı Artifact olarak yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: gbos86-${{ inputs.build_type }}-image
+          path: dist/*.img.zst
+          retention-days: 5
