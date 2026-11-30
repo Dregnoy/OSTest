@@ -21,6 +21,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    permissions:
+      contents: write
 
     steps:
       - name: Disk alanı aç (~40+ GB)
@@ -47,16 +49,21 @@ jobs:
           fi
           ls -lh dist/
 
-      - name: İmajı sıkıştır (zstd)
+      - name: İmajı sıkıştır ve 1.9 GB parçalara böl
         run: |
-          sudo apt-get update && sudo apt-get install -y zstd
+          sudo apt-get update && sudo apt-get install -y zstd p7zip-full
           zstd -T0 -9 dist/*.img
           rm -f dist/*.img
-          ls -lh dist/
+          mkdir -p dist/release
+          7z a -v1900m -mx=0 "dist/release/gbos86-${{ inputs.build_type }}.img.zst.7z" dist/*.img.zst
+          rm -f dist/*.img.zst
+          ls -lh dist/release/
 
-      - name: İmajı Artifact olarak yükle
-        uses: actions/upload-artifact@v4
-        with:
-          name: gbos86-${{ inputs.build_type }}-image
-          path: dist/*.img.zst
-          retention-days: 5
+      - name: GitHub Release olarak yayınla (IDM uyumlu)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="gbos86-${{ inputs.build_type }}-$(date +%Y%m%d-%H%M)"
+          gh release create "$TAG" dist/release/* \
+            --title "gbOS86 (${{ inputs.build_type }}) - $(date +%Y-%m-%d)" \
+            --notes "Tüm parçaları (.7z.001, .7z.002...) aynı klasöre indirip 7-Zip ile .7z.001 dosyasını açın."
